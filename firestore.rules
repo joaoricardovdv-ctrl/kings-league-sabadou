@@ -1,0 +1,290 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isBootstrapWindow() {
+      return isSignedIn() && !exists(/databases/$(database)/documents/league_config/kings_sabadou);
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserSession(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.email is string && data.email.size() <= 160 &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.role in ['none', 'player', 'director'] &&
+             (!('playerId' in data) || data.playerId == null || (data.playerId is string && data.playerId.size() <= 128)) &&
+             data.themePreference in ['CLUB_CHAMELEON', 'CLASSIC_KINGS', 'DARK', 'LIGHT'] &&
+             (!('notifyRoundUpdates' in data) || data.notifyRoundUpdates is bool) &&
+             (!('notifyPush' in data) || data.notifyPush is bool) &&
+             (!('notifyEmail' in data) || data.notifyEmail is bool) &&
+             (!('notifyWhatsapp' in data) || data.notifyWhatsapp is bool) &&
+             (!('whatsappPhone' in data) || (data.whatsappPhone is string && data.whatsappPhone.size() <= 20));
+    }
+
+    function isValidAdmin(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.leagueId == 'kings_sabadou' &&
+             data.masterCode is string && data.masterCode.size() >= 4 && data.masterCode.size() <= 64;
+    }
+
+    function isValidLeagueConfig(data) {
+      return data.leagueId == 'kings_sabadou' &&
+             data.masterCode is string && data.masterCode.size() >= 4 && data.masterCode.size() <= 64 &&
+             data.seasonNumber is int && data.seasonNumber >= 1 &&
+             (!('customPosterKey' in data) || data.customPosterKey == null || (data.customPosterKey is string && data.customPosterKey.size() <= 300)) &&
+             data.ownerUid is string && data.ownerUid.size() <= 128;
+    }
+
+    function isValidTeam(data) {
+      return data.leagueId == 'kings_sabadou' &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.shortName is string && data.shortName.size() >= 1 && data.shortName.size() <= 5 &&
+             data.primaryColorHex is string && data.primaryColorHex.size() >= 4 && data.primaryColorHex.size() <= 9 &&
+             data.secondaryColorHex is string && data.secondaryColorHex.size() >= 4 && data.secondaryColorHex.size() <= 9 &&
+             data.crestImageKey is string && data.crestImageKey.size() >= 1 && data.crestImageKey.size() <= 300 &&
+             (!('groupCode' in data) || data.groupCode in ['A', 'B']);
+    }
+
+    function isValidPlayer(data) {
+      return data.leagueId == 'kings_sabadou' &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             (!('teamId' in data) || data.teamId == null || (data.teamId is string && data.teamId.size() <= 128)) &&
+             data.starter is bool &&
+             data.category in ['Mensalista', 'Convidado'] &&
+             data.jerseyNumber is int && data.jerseyNumber >= 0 && data.jerseyNumber <= 99 &&
+             (!('photoUri' in data) || data.photoUri == null || (data.photoUri is string && data.photoUri.size() <= 300)) &&
+             (!('claimedByUid' in data) || data.claimedByUid == null || (data.claimedByUid is string && data.claimedByUid.size() <= 128));
+    }
+
+    function isValidRound(data) {
+      return data.leagueId == 'kings_sabadou' &&
+             data.number is int && data.number >= 1 && data.number <= 100 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 80 &&
+             data.published is bool &&
+             (!('stage' in data) || data.stage in ['GROUP', 'PLAYOFF']) &&
+             (!('turnNumber' in data) || (data.turnNumber is int && data.turnNumber >= 0 && data.turnNumber <= 2));
+    }
+
+    function isValidMatch(data) {
+      return data.leagueId == 'kings_sabadou' &&
+             data.roundId is string && data.roundId.size() >= 1 && data.roundId.size() <= 128 &&
+             data.homeTeamId is string && data.homeTeamId.size() >= 1 && data.homeTeamId.size() <= 128 &&
+             data.awayTeamId is string && data.awayTeamId.size() >= 1 && data.awayTeamId.size() <= 128 &&
+             data.homeTeamId != data.awayTeamId &&
+             data.scheduledTime is string && data.scheduledTime.size() >= 1 && data.scheduledTime.size() <= 20 &&
+             data.completed is bool &&
+             (!('playoffSlot' in data) || data.playoffSlot == null || data.playoffSlot in ['SF1', 'SF2', 'FINAL']);
+    }
+
+    function isValidMatchEvent(data) {
+      return data.leagueId == 'kings_sabadou' &&
+             data.matchId is string && data.matchId.size() >= 1 && data.matchId.size() <= 128 &&
+             data.teamId is string && data.teamId.size() >= 1 && data.teamId.size() <= 128 &&
+             (!('playerId' in data) || data.playerId == null || (data.playerId is string && data.playerId.size() <= 128)) &&
+             data.playerNameSnapshot is string && data.playerNameSnapshot.size() >= 1 && data.playerNameSnapshot.size() <= 80 &&
+             (!('assistPlayerId' in data) || data.assistPlayerId == null || (data.assistPlayerId is string && data.assistPlayerId.size() <= 128)) &&
+             (!('assistNameSnapshot' in data) || data.assistNameSnapshot == null || (data.assistNameSnapshot is string && data.assistNameSnapshot.size() <= 80)) &&
+             data.type in ['GOAL', 'PENALTY_GOAL', 'SHOOTOUT', 'YELLOW_CARD', 'RED_CARD'] &&
+             data.converted is bool &&
+             data.minuteLabel is string && data.minuteLabel.size() <= 16;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'role', 'themePreference', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'role', 'playerId', 'themePreference', 'notifyRoundUpdates', 'notifyPush', 'notifyEmail', 'notifyWhatsapp', 'whatsappPhone', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserSession(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserSession(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'role', 'playerId', 'themePreference', 'notifyRoundUpdates', 'notifyPush', 'notifyEmail', 'notifyWhatsapp', 'whatsappPhone', 'updatedAt']);
+      allow delete: if isOwner(userId);
+    }
+
+    match /admins/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'leagueId', 'masterCode', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'leagueId', 'masterCode', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidAdmin(incoming()) &&
+                       (
+                         (request.auth.token.email == 'joaoricardovv@gmail.com' && request.auth.token.email_verified == true) ||
+                         (exists(/databases/$(database)/documents/league_config/kings_sabadou) &&
+                          incoming().masterCode == get(/databases/$(database)/documents/league_config/kings_sabadou).data.masterCode)
+                       );
+      allow update: if false;
+      allow delete: if isOwner(userId);
+    }
+
+    match /league_config/{configId} {
+      allow get: if isAdmin() && isValidId(configId);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       configId == 'kings_sabadou' &&
+                       isBootstrapWindow() &&
+                       incoming().keys().hasAll(['leagueId', 'masterCode', 'seasonNumber', 'ownerUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['leagueId', 'masterCode', 'seasonNumber', 'customPosterKey', 'ownerUid', 'createdAt', 'updatedAt']) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidLeagueConfig(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(configId) &&
+                       incoming().leagueId == existing().leagueId &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidLeagueConfig(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['masterCode', 'seasonNumber', 'customPosterKey', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /teams/{teamId} {
+      allow get: if isSignedIn() && isValidId(teamId);
+      allow list: if isSignedIn() && resource.data.leagueId == 'kings_sabadou';
+      allow create: if (isAdmin() || isBootstrapWindow()) &&
+                       isValidId(teamId) &&
+                       incoming().keys().hasAll(['leagueId', 'name', 'shortName', 'primaryColorHex', 'secondaryColorHex', 'crestImageKey', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['leagueId', 'name', 'shortName', 'primaryColorHex', 'secondaryColorHex', 'crestImageKey', 'groupCode', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidTeam(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(teamId) &&
+                       incoming().leagueId == existing().leagueId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidTeam(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'shortName', 'primaryColorHex', 'secondaryColorHex', 'crestImageKey', 'groupCode', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(teamId);
+    }
+
+    match /players/{playerId} {
+      allow get: if isSignedIn() && isValidId(playerId);
+      allow list: if isSignedIn() && resource.data.leagueId == 'kings_sabadou';
+      allow create: if (isAdmin() || isBootstrapWindow()) &&
+                       isValidId(playerId) &&
+                       incoming().keys().hasAll(['leagueId', 'name', 'starter', 'category', 'jerseyNumber', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['leagueId', 'name', 'teamId', 'starter', 'category', 'jerseyNumber', 'photoUri', 'claimedByUid', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPlayer(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(playerId) &&
+                       incoming().leagueId == existing().leagueId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPlayer(incoming()) &&
+                       (
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'teamId', 'starter', 'category', 'jerseyNumber', 'photoUri', 'claimedByUid', 'updatedAt'])) ||
+                         (
+                           (!('claimedByUid' in existing()) || existing().claimedByUid == null) &&
+                           incoming().claimedByUid == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['claimedByUid', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin() && isValidId(playerId);
+    }
+
+    match /rounds/{roundId} {
+      allow get: if isSignedIn() && isValidId(roundId);
+      allow list: if isSignedIn() && resource.data.leagueId == 'kings_sabadou';
+      allow create: if (isAdmin() || isBootstrapWindow()) &&
+                       isValidId(roundId) &&
+                       incoming().keys().hasAll(['leagueId', 'number', 'title', 'dateLabel', 'published', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['leagueId', 'number', 'title', 'dateLabel', 'published', 'stage', 'turnNumber', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidRound(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(roundId) &&
+                       incoming().leagueId == existing().leagueId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidRound(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['number', 'title', 'dateLabel', 'published', 'stage', 'turnNumber', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(roundId);
+    }
+
+    match /matches/{matchId} {
+      allow get: if isSignedIn() && isValidId(matchId);
+      allow list: if isSignedIn() && resource.data.leagueId == 'kings_sabadou';
+      allow create: if (isAdmin() || isBootstrapWindow()) &&
+                       isValidId(matchId) &&
+                       incoming().keys().hasAll(['leagueId', 'roundId', 'homeTeamId', 'awayTeamId', 'scheduledTime', 'completed', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['leagueId', 'roundId', 'homeTeamId', 'awayTeamId', 'scheduledTime', 'completed', 'playoffSlot', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidMatch(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(matchId) &&
+                       incoming().leagueId == existing().leagueId &&
+                       incoming().roundId == existing().roundId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidMatch(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['homeTeamId', 'awayTeamId', 'scheduledTime', 'completed', 'playoffSlot', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(matchId);
+    }
+
+    match /match_events/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId);
+      allow list: if isSignedIn() && resource.data.leagueId == 'kings_sabadou';
+      allow create: if (isAdmin() || isBootstrapWindow()) &&
+                       isValidId(eventId) &&
+                       incoming().keys().hasAll(['leagueId', 'matchId', 'teamId', 'playerNameSnapshot', 'type', 'converted', 'minuteLabel', 'createdAt']) &&
+                       incoming().keys().hasOnly(['leagueId', 'matchId', 'teamId', 'playerId', 'playerNameSnapshot', 'assistPlayerId', 'assistNameSnapshot', 'type', 'converted', 'minuteLabel', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidMatchEvent(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(eventId) &&
+                       incoming().leagueId == existing().leagueId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidMatchEvent(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['playerId', 'assistPlayerId']);
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+  }
+}

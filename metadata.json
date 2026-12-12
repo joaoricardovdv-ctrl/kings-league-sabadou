@@ -1,0 +1,6 @@
+{
+  "name": "Kings Sabadou",
+  "description": "Torneio mensal Kings League Sabadou com classificação, súmulas em tempo real, artilharia, assistências, elencos e tema dinâmico por clube.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "UserSession": {
+      "title": "UserSession",
+      "description": "Private authenticated user session, PII email, notification settings, and player/director role mapping.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the signed-in Google user." },
+        "email": { "type": "string", "description": "Verified Google account email." },
+        "displayName": { "type": "string", "description": "Google account display name." },
+        "role": { "type": "string", "enum": ["none", "player", "director"] },
+        "playerId": { "type": "string", "description": "Optional linked player document ID." },
+        "themePreference": { "type": "string", "enum": ["CLUB_CHAMELEON", "CLASSIC_KINGS", "DARK", "LIGHT"] },
+        "notifyRoundUpdates": { "type": "boolean" },
+        "notifyPush": { "type": "boolean" },
+        "notifyEmail": { "type": "boolean" },
+        "notifyWhatsapp": { "type": "boolean" },
+        "whatsappPhone": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "email", "displayName", "role", "themePreference", "createdAt", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Director privilege marker verified by master code or owner email.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "leagueId": { "type": "string" },
+        "masterCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "leagueId", "masterCode", "createdAt"]
+    },
+    "LeagueConfig": {
+      "title": "LeagueConfig",
+      "description": "Protected tournament configuration storing master passcode, season number, and custom poster key.",
+      "type": "object",
+      "properties": {
+        "leagueId": { "type": "string" },
+        "masterCode": { "type": "string" },
+        "seasonNumber": { "type": "integer" },
+        "customPosterKey": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leagueId", "masterCode", "seasonNumber", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "Tournament club with crest photo reference and extracted primary/secondary colors.",
+      "type": "object",
+      "properties": {
+        "leagueId": { "type": "string" },
+        "name": { "type": "string" },
+        "shortName": { "type": "string" },
+        "primaryColorHex": { "type": "string" },
+        "secondaryColorHex": { "type": "string" },
+        "crestImageKey": { "type": "string" },
+        "groupCode": { "type": "string", "enum": ["A", "B"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leagueId", "name", "shortName", "primaryColorHex", "secondaryColorHex", "crestImageKey", "createdAt", "updatedAt"]
+    },
+    "Player": {
+      "title": "Player",
+      "description": "Public athlete profile in a 7-player squad (5 starters + 2 reserves) without PII.",
+      "type": "object",
+      "properties": {
+        "leagueId": { "type": "string" },
+        "name": { "type": "string" },
+        "teamId": { "type": "string" },
+        "starter": { "type": "boolean" },
+        "category": { "type": "string", "enum": ["Mensalista", "Convidado"] },
+        "jerseyNumber": { "type": "integer" },
+        "photoUri": { "type": "string" },
+        "claimedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leagueId", "name", "starter", "category", "jerseyNumber", "createdAt", "updatedAt"]
+    },
+    "Round": {
+      "title": "Round",
+      "description": "Monthly tournament round.",
+      "type": "object",
+      "properties": {
+        "leagueId": { "type": "string" },
+        "number": { "type": "integer" },
+        "title": { "type": "string" },
+        "dateLabel": { "type": "string" },
+        "published": { "type": "boolean" },
+        "stage": { "type": "string", "enum": ["GROUP", "PLAYOFF"] },
+        "turnNumber": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leagueId", "number", "title", "dateLabel", "published", "createdAt", "updatedAt"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Match fixture between two clubs in a round.",
+      "type": "object",
+      "properties": {
+        "leagueId": { "type": "string" },
+        "roundId": { "type": "string" },
+        "homeTeamId": { "type": "string" },
+        "awayTeamId": { "type": "string" },
+        "scheduledTime": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "playoffSlot": { "type": "string", "enum": ["SF1", "SF2", "FINAL"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leagueId", "roundId", "homeTeamId", "awayTeamId", "scheduledTime", "completed", "createdAt", "updatedAt"]
+    },
+    "MatchEvent": {
+      "title": "MatchEvent",
+      "description": "Goal, penalty, shootout kick, yellow card, or red card event inside a match.",
+      "type": "object",
+      "properties": {
+        "leagueId": { "type": "string" },
+        "matchId": { "type": "string" },
+        "teamId": { "type": "string" },
+        "playerId": { "type": "string" },
+        "playerNameSnapshot": { "type": "string" },
+        "assistPlayerId": { "type": "string" },
+        "assistNameSnapshot": { "type": "string" },
+        "type": { "type": "string", "enum": ["GOAL", "PENALTY_GOAL", "SHOOTOUT", "YELLOW_CARD", "RED_CARD"] },
+        "converted": { "type": "boolean" },
+        "minuteLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leagueId", "matchId", "teamId", "playerNameSnapshot", "type", "converted", "minuteLabel", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSession" },
+      "description": "Owner-isolated user session, Google email, and personal settings."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Director privilege verification records."
+    },
+    "/league_config/{configId}": {
+      "schema": { "$ref": "#/entities/LeagueConfig" },
+      "description": "Admin-only league configuration and master passcode."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Registered Kings League Sabadou clubs."
+    },
+    "/players/{playerId}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Registered athletes across clubs."
+    },
+    "/rounds/{roundId}": {
+      "schema": { "$ref": "#/entities/Round" },
+      "description": "Tournament rounds."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/Match" },
+      "description": "Scheduled and played matches."
+    },
+    "/match_events/{eventId}": {
+      "schema": { "$ref": "#/entities/MatchEvent" },
+      "description": "Match events and shootout attempts."
+    }
+  }
+}
